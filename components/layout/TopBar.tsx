@@ -6,7 +6,7 @@ import { useUiStore } from '@/lib/store/useUiStore';
 import { useAccentStore } from '@/lib/store/useAccentStore';
 import { useDayHeat } from '@/lib/hooks/useDayHeat';
 import { heatColor, heatNeedsLightText } from '@/lib/compute/dayHeat';
-import { StatusMenu } from '@/components/system/StatusMenu';
+import { StatusMenu } from '@/components/system/controls/StatusMenu';
 import { cn } from '@/lib/utils';
 
 interface TopBarProps {

@@ -11,7 +11,7 @@ import {
 } from '@/lib/store/useAccentStore';
 import { HabitTemplatesEditorBody } from '@/components/tasks/HabitTemplatesEditor';
 import { ManageLabelsBody } from '@/components/labels/ManageLabelsModal';
-import { QuotesManagerBody } from '@/components/system/QuotesManagerModal';
+import { QuotesManagerBody } from '@/components/system/modals/QuotesManagerModal';
 import { APP_VERSION_DISPLAY } from '@/lib/version';
 import { getDb } from '@/lib/idb/db';
 import { setUiMaxWidth } from '@/lib/idb/settings';

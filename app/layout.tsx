@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { Shantell_Sans, DM_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { WobbleDefs } from '@/components/ui/WobbleDefs';
-import { PwaRegistrar } from '@/components/system/PwaRegistrar';
-import { ThemeBoot } from '@/components/system/ThemeBoot';
-import { ToastHost } from '@/components/system/ToastHost';
+import { PwaRegistrar } from '@/components/system/providers/PwaRegistrar';
+import { ThemeBoot } from '@/components/system/providers/ThemeBoot';
+import { ToastHost } from '@/components/system/providers/ToastHost';
 
 // Shantell Sans replaces Caveat for the "user voice" / handwritten role.
 // Multi-weight variable font (300–800) — we use 400/500/600/700.

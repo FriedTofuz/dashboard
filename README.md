@@ -17,21 +17,33 @@ Then open <http://localhost:3000>.
 ## Project layout
 
 ```
-app/                Next.js 14 App Router (pages, API routes, auth callbacks)
-components/         React components, grouped by area (tasks, system, layout, etc.)
+app/                  Next.js 14 App Router (pages, API routes, auth callbacks)
+components/           React components, grouped by feature area
+  layout/             Page shell — dashboards, top bar, footer
+  tasks/              Task list, editor, Rule-of-3, habits
+  stats/              Flower card, stats card, action row
+  notepad/ range/ archive/ labels/ calendar/ sunflower/ timer/ dnd/ ui/
+  system/             App-shell infrastructure, split by role:
+    modals/           Overlays the user opens/dismisses (Settings, Logbook,
+                      Finances, Command palette, dialogs…) + logbook/ bodies
+    providers/        Mounted-once boot/registration (BootProvider, PwaRegistrar,
+                      ThemeBoot, ShortcutsListener, ToastHost, InstallPrompt)
+    controls/         Embedded controls (StatusMenu, ThemeToggle)
 lib/
-  crypto/           AES-GCM helpers for card encryption
-  idb/              Dexie schema, sync queue, per-table helpers
-  store/            Zustand stores
-  supabase/         Browser + server clients
-  validation/       Length-cap source of truth
-public/             Static assets + PWA manifest
-supabase/migrations/ Numbered SQL migrations (0001 → 0009)
+  crypto/             AES-GCM helpers for card encryption
+  idb/                Dexie schema, sync queue, per-table helpers
+  store/              Zustand stores
+  hooks/ compute/     Shared hooks + pure compute (deficit, flower state)
+  supabase/           Browser + server clients
+  validation/         Length-cap source of truth
+  time/ pwa/          Day-key helpers, PWA registration helper
+public/               Static assets + PWA manifest
+supabase/migrations/  Numbered SQL migrations (0001 → 0010)
 docs/
-  security.md      Threat model + recovery flow
-  releases.md      Version / tag / release flow
-  design/          v2 design handoff prototype + visual spec
-.github/workflows/  Auto-tag + GitHub Release on merge to main
+  security.md         Threat model + recovery flow
+  releases.md         Version / tag / release flow
+  design/             v2 design handoff prototype + visual spec
+.github/workflows/    Auto-tag + GitHub Release on merge to main
 ```
 
 ## Versioning
