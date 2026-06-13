@@ -1,7 +1,7 @@
 'use client';
 
 import { useUiStore } from '@/lib/store/useUiStore';
-import { ThemeToggle } from '@/components/system/ThemeToggle';
+import { ThemeToggle } from '@/components/system/controls/ThemeToggle';
 
 function timeAgo(ts: number | null): string {
   if (!ts) return 'never';
