@@ -26,6 +26,7 @@ import { TaskSearchModal } from '@/components/system/modals/TaskSearchModal';
 import { SettingsModal } from '@/components/system/modals/SettingsModal';
 import { LogbookModal } from '@/components/system/modals/LogbookModal';
 import { BreakTimerDialog } from '@/components/system/modals/BreakTimerDialog';
+import { FocusTimerDialog } from '@/components/system/modals/FocusTimerDialog';
 import { FinancesModal } from '@/components/system/modals/FinancesModal';
 import { ShortcutsListener } from '@/components/system/providers/ShortcutsListener';
 import { InstallPrompt } from '@/components/system/providers/InstallPrompt';
@@ -254,6 +255,7 @@ export function MobileDashboard({ userId }: MobileDashboardProps) {
       <LogbookModal userId={userId} />
       <FinancesModal userId={userId} />
       <BreakTimerDialog userId={userId} />
+      <FocusTimerDialog />
       <ManageLabelsModal userId={userId} />
       <QuotesManagerModal />
       <InstallPrompt />

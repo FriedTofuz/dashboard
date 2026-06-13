@@ -2,6 +2,7 @@
 
 import { DayColumn } from './DayColumn';
 import { LongTermStatsPanel } from '@/components/stats/LongTermStatsPanel';
+import { TimeStatsPanel } from '@/components/stats/TimeStatsPanel';
 import { addDays, todayKey } from '@/lib/time/dayKey';
 import { useUiStore } from '@/lib/store/useUiStore';
 
@@ -59,6 +60,8 @@ export function RangeView({ userId }: RangeViewProps) {
       </div>
 
       <LongTermStatsPanel userId={userId} />
+
+      <TimeStatsPanel userId={userId} />
 
       {days.length === 0 ? (
         <div className="empty-state">

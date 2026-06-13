@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createTask, updateTask } from '@/lib/idb/tasks';
 import { setTaskLabels, getLabelsForTask } from '@/lib/idb/labels';
 import { useUiStore } from '@/lib/store/useUiStore';
@@ -36,7 +36,10 @@ export function TaskEditor({ userId }: TaskEditorProps) {
   );
 
   const [title, setTitle] = useState('');
-  const [est, setEst] = useState('25');
+  // v2.6: no default estimate — the user is prompted to set one (see handleSubmit).
+  const [est, setEst] = useState('');
+  const [estError, setEstError] = useState(false);
+  const estInputRef = useRef<HTMLInputElement>(null);
   const [desc, setDesc] = useState('');
   const [labelIds, setLabelIds] = useState<string[]>([]);
   const [isChecklist, setIsChecklist] = useState(false);
@@ -52,7 +55,8 @@ export function TaskEditor({ userId }: TaskEditorProps) {
     if (!isEditorOpen) return;
     if (!editingTaskId) {
       setTitle('');
-      setEst('25');
+      setEst('');
+      setEstError(false);
       setDesc('');
       setLabelIds([]);
       setIsChecklist(false);
@@ -146,8 +150,15 @@ export function TaskEditor({ userId }: TaskEditorProps) {
     e.preventDefault();
     if (!title.trim()) return;
 
+    // v2.6: a time estimate is required. Block the save and prompt for one
+    // rather than silently defaulting.
     const estVal = parseInt(est, 10);
-    if (isNaN(estVal) || estVal <= 0) return;
+    if (isNaN(estVal) || estVal <= 0) {
+      setEstError(true);
+      toastWarn('add a time estimate first');
+      estInputRef.current?.focus();
+      return;
+    }
 
     const times = validateTimes();
     if (!times.ok) return;
@@ -208,7 +219,8 @@ export function TaskEditor({ userId }: TaskEditorProps) {
     }
 
     setTitle('');
-    setEst('25');
+    setEst('');
+    setEstError(false);
     setDesc('');
     setLabelIds([]);
     setIsChecklist(false);
@@ -222,7 +234,8 @@ export function TaskEditor({ userId }: TaskEditorProps) {
 
   function handleClose() {
     setTitle('');
-    setEst('25');
+    setEst('');
+    setEstError(false);
     setDesc('');
     setLabelIds([]);
     setIsChecklist(false);
@@ -275,16 +288,25 @@ export function TaskEditor({ userId }: TaskEditorProps) {
           <div className="col gap-1" style={{ flex: '1 1 0', minWidth: 0 }}>
             <label className="tiny">estimate (min)</label>
             <input
+              ref={estInputRef}
               type="number"
               value={est}
-              onChange={(e) => setEst(e.target.value)}
+              onChange={(e) => { setEst(e.target.value); if (estError) setEstError(false); }}
               min="1"
-              required
+              placeholder="e.g. 30"
+              aria-invalid={estError}
               className={cn(
-                'font-hand text-body bg-transparent border-b border-ink-faint py-1 w-full',
-                'focus:outline-none focus:border-ink',
+                'font-hand text-body bg-transparent border-b py-1 w-full',
+                'focus:outline-none focus:border-ink placeholder:text-ink-faint',
+                estError ? 'border-terra' : 'border-ink-faint',
               )}
+              style={estError ? { borderColor: 'var(--terra-deep)' } : undefined}
             />
+            {estError && (
+              <span className="ui" style={{ fontSize: 11, color: 'var(--terra-deep)' }}>
+                required — how long will this take?
+              </span>
+            )}
           </div>
 
           <div className="col gap-1" style={{ flex: '1 1 0', minWidth: 0 }}>

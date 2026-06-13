@@ -5,12 +5,9 @@ import { createPortal } from 'react-dom';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
-import { HandCheckbox } from '@/components/ui/HandCheckbox';
+import { TaskStartMenu } from '@/components/tasks/TaskStartMenu';
 import { elapsedLabel, addDays, formatDayLabel, nextWeekday, todayKey } from '@/lib/time/dayKey';
 import {
-  uncompleteTask,
-  startTimer,
-  pauseTimer,
   skipTask,
   deleteTask,
   duplicateTask,
@@ -50,7 +47,7 @@ export function TaskRow({
   const activeTaskId = useTimerStore((s) => s.activeTaskId);
   const tickMs = useTimerStore((s) => s.tickMs);
   const openEditor = useUiStore((s) => s.openEditor);
-  const requestCompletion = useUiStore((s) => s.requestCompletion);
+  const setFocusTimerOpen = useUiStore((s) => s.setFocusTimerOpen);
   const isActive = activeTaskId === task.id;
 
   const sortable = useSortable({
@@ -64,19 +61,6 @@ export function TaskRow({
       ? task.elapsed_ms + (Date.now() - task.started_at)
       : task.elapsed_ms;
 
-  function handleCheck() {
-    if (task.state === 'done') {
-      void uncompleteTask(task.id);
-    } else {
-      requestCompletion(task.id);
-    }
-  }
-
-  async function handleTimer() {
-    if (task.state === 'running') await pauseTimer(task.id);
-    else await startTimer(task.id);
-  }
-
   function handleRowClick(e: React.MouseEvent) {
     if (!carryover || !task.day_key) return;
     // Don't override double-click or interactions on inner controls.
@@ -87,9 +71,6 @@ export function TaskRow({
       fromDayKey: task.day_key,
     });
   }
-
-  const checkState =
-    task.state === 'done' ? 'done' : task.state === 'running' ? 'running' : 'open';
 
   const style = {
     transform: CSS.Transform.toString(sortable.transform),
@@ -144,7 +125,7 @@ export function TaskRow({
         )}
 
         <span style={{ flexShrink: 0 }}>
-          <HandCheckbox state={checkState} onClick={handleCheck} />
+          <TaskStartMenu task={task} />
         </span>
 
         <div
@@ -160,23 +141,26 @@ export function TaskRow({
               'task-label min-w-0',
               (task.state === 'done' || task.skipped) && 'strike',
             )}
-            style={{ flex: '1 1 auto' }}
+            style={{ flex: '0 1 auto' }}
           >
             {task.title}
-            {task.subtasks && task.subtasks.length > 0 && (
-              <span
-                className="ui muted subtask-counter"
-                style={{
-                  fontSize: 12,
-                  marginLeft: 8,
-                  letterSpacing: '0.04em',
-                  fontWeight: 600,
-                }}
-              >
-                {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
-              </span>
-            )}
           </span>
+
+          {/* v2.6: estimate lives inline beside the title (parens), editable.
+              Hidden while running (the live timer shows on the right) and when
+              done (the done-delta shows instead). */}
+          {task.state !== 'running' && task.state !== 'done' && (
+            <InlineEstimate
+              estMinutes={task.est_minutes}
+              editing={editingEst}
+              draft={estDraft}
+              setDraft={setEstDraft}
+              inputRef={estInputRef}
+              onBeginEdit={() => setEditingEst(true)}
+              onCommit={commitEst}
+              onCancel={() => { setEstDraft(String(task.est_minutes)); setEditingEst(false); }}
+            />
+          )}
 
           {carryFromLabel && (
             <span
@@ -210,8 +194,17 @@ export function TaskRow({
 
           <LabelChips taskId={task.id} size="sm" />
 
+          <span style={{ flex: '1 1 auto' }} />
+
           {task.state === 'running' ? (
-            <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setFocusTimerOpen(true); }}
+              className="flex items-center gap-3 shrink-0 hover:bg-paper-warm transition-colors"
+              style={{ background: 'transparent', border: 'none', borderRadius: 4, padding: '2px 4px', cursor: 'pointer' }}
+              title="Open focus view"
+            >
               <span
                 className="mono num"
                 style={{ color: 'var(--terra-deep)', fontSize: 12 }}
@@ -235,7 +228,7 @@ export function TaskRow({
               <span className="mono num muted" style={{ fontSize: 11 }}>
                 {task.est_minutes}m est
               </span>
-            </div>
+            </button>
           ) : task.state === 'done' && task.actual_ms != null ? (
             <span
               className="hand num shrink-0"
@@ -246,79 +239,7 @@ export function TaskRow({
                 ? ` · ${task.est_minutes - Math.round(task.actual_ms / 60000)}m under`
                 : ''}
             </span>
-          ) : editingEst ? (
-            <span className="row items-center shrink-0" style={{ gap: 4 }}>
-              <span className="hand" style={{ fontSize: 17, color: 'var(--ink-faint)' }}>—</span>
-              <input
-                ref={estInputRef}
-                type="number"
-                min={1}
-                value={estDraft}
-                onChange={(e) => setEstDraft(e.target.value)}
-                onBlur={() => void commitEst()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); void commitEst(); }
-                  if (e.key === 'Escape') { setEstDraft(String(task.est_minutes)); setEditingEst(false); }
-                }}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                className="ui num"
-                style={{
-                  width: 52,
-                  border: '1.5px solid var(--ink-soft)',
-                  borderRadius: 4,
-                  padding: '2px 6px',
-                  background: 'var(--paper)',
-                  color: 'var(--ink)',
-                  fontSize: 14,
-                  textAlign: 'right',
-                  outline: 'none',
-                }}
-                aria-label="Estimated minutes"
-              />
-              <span className="hand" style={{ fontSize: 17, color: 'var(--ink-faint)' }}>min</span>
-            </span>
-          ) : task.state === 'paused' && task.elapsed_ms > 0 ? (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setEditingEst(true); }}
-              className="hand num shrink-0 hover:bg-paper-warm transition-colors"
-              style={{
-                fontSize: 17,
-                color: 'var(--ink-faint)',
-                whiteSpace: 'nowrap',
-                background: 'transparent',
-                border: '1px solid transparent',
-                borderRadius: 4,
-                padding: '0 4px',
-                cursor: 'text',
-              }}
-              title="Paused · click to edit estimate"
-            >
-              — {Math.round(task.elapsed_ms / 60000)}m/{task.est_minutes}m
-            </button>
-          ) : (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setEditingEst(true); }}
-              className="hand num shrink-0 hover:bg-paper-warm transition-colors"
-              style={{
-                fontSize: 17,
-                color: 'var(--ink-faint)',
-                whiteSpace: 'nowrap',
-                background: 'transparent',
-                border: '1px solid transparent',
-                borderRadius: 4,
-                padding: '0 4px',
-                cursor: 'text',
-              }}
-              title="Click to edit estimate"
-            >
-              — {task.est_minutes}min
-            </button>
-          )}
+          ) : null}
         </div>
 
         {/* Trailing controls — aligned with title via items-center on parent */}
@@ -335,25 +256,6 @@ export function TaskRow({
             {task.skipped ? '↺ unskip' : 'skip'}
           </button>
         )}
-
-        {task.state !== 'done' && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); void handleTimer(); }}
-            onPointerDown={(e) => e.stopPropagation()}
-            className={cn(
-              'mono opacity-0 group-hover:opacity-100 transition-opacity shrink-0 px-1 py-0.5',
-              'focus-visible:opacity-100',
-            )}
-            style={{
-              color:
-                task.state === 'running' ? 'var(--terra-deep)' : 'var(--ink-faint)',
-              fontSize: 11,
-            }}
-          >
-            {task.state === 'running' ? '⏸' : '▸ start'}
-          </button>
-        )}
       </div>
 
       {/* ── Inline description with clickable links ─────────────────── */}
@@ -368,7 +270,12 @@ export function TaskRow({
             lineHeight: 1.3,
             margin: '2px 0 0',
             paddingLeft: showNumber ? 56 : 28,
+            // v2.6: keep long URLs / unbroken strings from running off the
+            // right edge past the row controls — wrap them instead.
+            paddingRight: 12,
             whiteSpace: 'pre-line',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
           }}
         >
           {renderRichText(task.description)}
@@ -401,6 +308,81 @@ export function TaskRow({
         </p>
       )}
     </div>
+  );
+}
+
+// ── Inline estimate beside the title ──────────────────────────────────
+
+interface InlineEstimateProps {
+  estMinutes: number;
+  editing: boolean;
+  draft: string;
+  setDraft: (v: string) => void;
+  inputRef: React.RefObject<HTMLInputElement>;
+  onBeginEdit: () => void;
+  onCommit: () => void | Promise<void>;
+  onCancel: () => void;
+}
+
+/** The `(30m)` chip that sits right after the task title. Click to edit. */
+function InlineEstimate({
+  estMinutes, editing, draft, setDraft, inputRef, onBeginEdit, onCommit, onCancel,
+}: InlineEstimateProps) {
+  if (editing) {
+    return (
+      <span className="row items-center shrink-0" style={{ gap: 2 }}>
+        <span className="hand" style={{ fontSize: 15, color: 'var(--ink-faint)' }}>(</span>
+        <input
+          ref={inputRef}
+          type="number"
+          min={1}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => void onCommit()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); void onCommit(); }
+            if (e.key === 'Escape') { onCancel(); }
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="ui num"
+          style={{
+            width: 46,
+            border: '1.5px solid var(--ink-soft)',
+            borderRadius: 4,
+            padding: '1px 4px',
+            background: 'var(--paper)',
+            color: 'var(--ink)',
+            fontSize: 13,
+            textAlign: 'right',
+            outline: 'none',
+          }}
+          aria-label="Estimated minutes"
+        />
+        <span className="hand" style={{ fontSize: 15, color: 'var(--ink-faint)' }}>m)</span>
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); onBeginEdit(); }}
+      className="hand num shrink-0 hover:bg-paper-warm transition-colors"
+      style={{
+        fontSize: 15,
+        color: 'var(--ink-faint)',
+        whiteSpace: 'nowrap',
+        background: 'transparent',
+        border: '1px solid transparent',
+        borderRadius: 4,
+        padding: '0 4px',
+        cursor: 'text',
+      }}
+      title="Click to edit estimate"
+    >
+      ({estMinutes}m)
+    </button>
   );
 }
 

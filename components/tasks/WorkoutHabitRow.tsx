@@ -1,13 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { HandCheckbox } from '@/components/ui/HandCheckbox';
-import {
-  uncompleteTask,
-  updateTask,
-  startTimer,
-  pauseTimer,
-} from '@/lib/idb/tasks';
+import { TaskStartMenu } from '@/components/tasks/TaskStartMenu';
+import { updateTask } from '@/lib/idb/tasks';
 import { useUiStore } from '@/lib/store/useUiStore';
 import { useTimerStore } from '@/lib/store/useTimerStore';
 import { elapsedLabel } from '@/lib/time/dayKey';
@@ -23,9 +18,9 @@ interface Props {
  *  today's exercises with per-set checkboxes; checking sets advances the
  *  task's workout_progress jsonb. */
 export function WorkoutHabitRow({ task, template }: Props) {
-  const requestCompletion = useUiStore((s) => s.requestCompletion);
   const activeTaskId = useTimerStore((s) => s.activeTaskId);
   const tickMs = useTimerStore((s) => s.tickMs);
+  const setFocusTimerOpen = useUiStore((s) => s.setFocusTimerOpen);
 
   const [expanded, setExpanded] = useState(true);
 
@@ -46,19 +41,6 @@ export function WorkoutHabitRow({ task, template }: Props) {
     return s + Math.min(d, ex.sets);
   }, 0);
 
-  function handleCheck() {
-    if (task.state === 'done') {
-      void uncompleteTask(task.id);
-    } else {
-      requestCompletion(task.id);
-    }
-  }
-
-  async function handleTimer() {
-    if (task.state === 'running') await pauseTimer(task.id);
-    else await startTimer(task.id);
-  }
-
   async function setSetsDone(exerciseId: string, value: number, max: number) {
     const clamped = Math.max(0, Math.min(value, max));
     const next: WorkoutProgress = {
@@ -74,9 +56,6 @@ export function WorkoutHabitRow({ task, template }: Props) {
       ? task.elapsed_ms + (Date.now() - task.started_at)
       : task.elapsed_ms;
 
-  const checkState =
-    task.state === 'done' ? 'done' : isRunning ? 'running' : 'open';
-
   const isRestDay = plan.exercises.length === 0;
 
   return (
@@ -84,7 +63,7 @@ export function WorkoutHabitRow({ task, template }: Props) {
       {/* Header row — matches TaskRow visual scale */}
       <div className="flex items-center gap-3 py-1 group" style={{ minHeight: 28 }}>
         <span style={{ flexShrink: 0 }}>
-          <HandCheckbox state={checkState} onClick={handleCheck} />
+          <TaskStartMenu task={task} />
         </span>
 
         <button
@@ -136,20 +115,23 @@ export function WorkoutHabitRow({ task, template }: Props) {
           )}
         </button>
 
-        {task.state !== 'done' && (
+        {isRunning && (
           <button
             type="button"
-            onClick={handleTimer}
-            className="mono opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shrink-0"
+            onClick={(e) => { e.stopPropagation(); setFocusTimerOpen(true); }}
+            className="mono shrink-0 hover:bg-paper-warm transition-colors"
             style={{
-              color: isRunning ? 'var(--terra-deep)' : 'var(--ink-faint)',
+              color: 'var(--terra-deep)',
               fontSize: 11,
               background: 'transparent',
               border: 'none',
+              borderRadius: 4,
+              padding: '2px 4px',
               cursor: 'pointer',
             }}
+            title="Open focus view"
           >
-            {isRunning ? `⏸ ${elapsedLabel(liveElapsed)}` : '▸ start'}
+            ▸ {elapsedLabel(liveElapsed)}
           </button>
         )}
       </div>

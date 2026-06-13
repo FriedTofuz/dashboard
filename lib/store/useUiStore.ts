@@ -88,6 +88,11 @@ interface UiState {
   financesOpen: boolean;
   setFinancesOpen: (open: boolean) => void;
 
+  /** Focus-timer popup — the big running-task view (v2.6). Auto-opens when a
+   *  task timer starts; the × dismisses it without stopping the timer. */
+  focusTimerOpen: boolean;
+  setFocusTimerOpen: (open: boolean) => void;
+
   syncStatus: 'idle' | 'syncing' | 'error';
   setSyncStatus: (s: 'idle' | 'syncing' | 'error') => void;
 
@@ -151,6 +156,9 @@ export const useUiStore = create<UiState>()((set) => ({
 
   financesOpen: false,
   setFinancesOpen: (open) => set({ financesOpen: open }),
+
+  focusTimerOpen: false,
+  setFocusTimerOpen: (open) => set({ focusTimerOpen: open }),
 
   syncStatus: 'idle',
   setSyncStatus: (s) => set({ syncStatus: s }),

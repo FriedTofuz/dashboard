@@ -40,25 +40,37 @@ function doneFraction(t: TaskForProgress): number {
   return done / subs.length;
 }
 
-export function progressForDay(tasks: TaskForProgress[]): ProgressResult {
-  // (1) Rule of 3 — 50% slice, distributed evenly: each of the 3 slots is worth
-  // 50/3 ≈ 16.67%. A slot counts as done only when the parent task is in
-  // `state: 'done'` (subtasks within an R3 don't earn partial R3 credit — the
-  // task is either crossed off or it isn't).
-  const r3Tasks = tasks.filter((t) => t.r3_slot != null);
-  const r3DoneCount = r3Tasks.filter((t) => t.state === 'done').length;
-  const r3Pts = (r3DoneCount / 3) * 50;
+/** Effective time weight of a task: its estimate scaled by subtask count.
+ *  Floored at 1 so a 0-minute task still carries a little weight. */
+function timeWeight(t: TaskForProgress): number {
+  return Math.max(1, t.est_minutes) * subtaskWeight(t);
+}
 
-  // (2) Habits — 25% slice, weighted by habit_templates.weight × subtask scale.
+export function progressForDay(tasks: TaskForProgress[]): ProgressResult {
+  // v2.6: every bucket is now weighted by *estimated time* rather than a flat
+  // count, so a 90-minute task moves the bar more than a 10-minute one.
+
+  // (1) Rule of 3 — 50% slice. Each R3 task contributes in proportion to its
+  // estimate: done-est ÷ total-est over the R3 tasks present. R3 stays
+  // all-or-nothing per task (subtasks don't earn partial R3 credit). With
+  // fewer than 3 R3 tasks the bucket can still reach the full 50% once the
+  // present R3 tasks are done — the "you really want three" nudge now lives
+  // only in the streak logic, not the bar.
+  const r3Tasks = tasks.filter((t) => t.r3_slot != null);
+  const r3TotalW = r3Tasks.reduce((s, t) => s + Math.max(1, t.est_minutes), 0);
+  const r3DoneW = r3Tasks
+    .filter((t) => t.state === 'done')
+    .reduce((s, t) => s + Math.max(1, t.est_minutes), 0);
+  const r3Pts = r3TotalW === 0 ? 0 : (r3DoneW / r3TotalW) * 50;
+
+  // (2) Habits — 25% slice, weighted by est_minutes × subtask scale (was the
+  // template weight). Subtasks still earn partial done-credit.
   const habits = tasks.filter(
     (t) => t.template_id != null && !t.skipped && t.r3_slot == null,
   );
-  const habitTotalW = habits.reduce(
-    (s, t) => s + (t.weight ?? 1) * subtaskWeight(t),
-    0,
-  );
+  const habitTotalW = habits.reduce((s, t) => s + timeWeight(t), 0);
   const habitDoneW = habits.reduce(
-    (s, t) => s + (t.weight ?? 1) * subtaskWeight(t) * doneFraction(t),
+    (s, t) => s + timeWeight(t) * doneFraction(t),
     0,
   );
   const habitPts = habitTotalW === 0 ? 0 : (habitDoneW / habitTotalW) * 25;
@@ -67,22 +79,17 @@ export function progressForDay(tasks: TaskForProgress[]): ProgressResult {
   const others = tasks.filter(
     (t) => t.template_id == null && t.r3_slot == null && !t.skipped,
   );
-  const othTotalW = others.reduce(
-    (s, t) => s + t.est_minutes * subtaskWeight(t),
-    0,
-  );
+  const othTotalW = others.reduce((s, t) => s + timeWeight(t), 0);
   const othDoneW = others.reduce(
-    (s, t) => s + t.est_minutes * subtaskWeight(t) * doneFraction(t),
+    (s, t) => s + timeWeight(t) * doneFraction(t),
     0,
   );
   const otherPts = othTotalW === 0 ? 0 : (othDoneW / othTotalW) * 25;
 
-  // Renormalize against only the categories that exist today — empty habits
-  // or empty "others" shouldn't make 100% unreachable. R3 is always part of
-  // the denominator (its empty-slot weighting already enforces the rule that
-  // <3 R3 tasks done can never hit 100%).
+  // Renormalize against only the buckets that exist today — an empty bucket
+  // (no R3 / no habits / no others) shouldn't make 100% unreachable.
   const totalAvailable =
-    50 +
+    (r3Tasks.length > 0 ? 50 : 0) +
     (habits.length > 0 ? 25 : 0) +
     (others.length > 0 ? 25 : 0);
   const rawPoints = r3Pts + habitPts + otherPts;
