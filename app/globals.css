@@ -38,6 +38,15 @@
   --ochre-wash:         #EFD9A8;
   --ochre-tint:         rgba(201, 138, 46, 0.16);
 
+  /* status dots — Working / Breaking / Resting / Away. Pinned hues so the
+     dot stays the status signal regardless of accent theme. Dark mode
+     lightens + desaturates them (see the dark block) so none vanish into
+     the warm-dark paper (esp. the old near-black resting blue). */
+  --status-working:     #00A86B;
+  --status-breaking:    #FDB515;
+  --status-resting:     #051094;
+  --status-away:        #FF2800;
+
   /* rules */
   --rule:               rgba(28, 24, 20, 0.10);
   --rule-strong:        rgba(28, 24, 20, 0.24);
@@ -229,26 +238,37 @@
   --ink-soft:           #C9BFA9;
   --ink-faint:          #897F6E;
 
-  --sage:               #9CBA8D;
-  --sage-deep:          #B8D5A8;
-  --sage-wash:          rgba(156, 186, 141, 0.20);
-  --sage-tint:          rgba(156, 186, 141, 0.10);
+  /* v2.6: accents pulled slightly warmer + deeper so they read as part of
+     the lamplit warm-dark surface, not bright light-mode swatches sitting
+     on top of it. Washes/tints stay translucent so cards layer over paper. */
+  --sage:               #A6C295;
+  --sage-deep:          #C2DBB2;
+  --sage-wash:          rgba(166, 194, 149, 0.18);
+  --sage-tint:          rgba(166, 194, 149, 0.10);
 
-  --terracotta:         #E08361;
-  --terra:              #E08361;
-  --terracotta-deep:    #F0A382;
-  --terra-deep:         #F0A382;
-  --terracotta-wash:    rgba(224, 131, 97, 0.20);
-  --terra-wash:         rgba(224, 131, 97, 0.20);
-  --terra-tint:         rgba(224, 131, 97, 0.10);
+  --terracotta:         #DB8A6A;
+  --terra:              #DB8A6A;
+  --terracotta-deep:    #ECA888;
+  --terra-deep:         #ECA888;
+  --terracotta-wash:    rgba(219, 138, 106, 0.18);
+  --terra-wash:         rgba(219, 138, 106, 0.18);
+  --terra-tint:         rgba(219, 138, 106, 0.10);
 
-  --ochre:              #E8B260;
-  --ochre-deep:         #F4CB85;
-  --ochre-wash:         rgba(232, 178, 96, 0.22);
-  --ochre-tint:         rgba(232, 178, 96, 0.10);
+  --ochre:              #E3B266;
+  --ochre-deep:         #F1CB88;
+  --ochre-wash:         rgba(227, 178, 102, 0.20);
+  --ochre-tint:         rgba(227, 178, 102, 0.10);
 
   --rule:               rgba(237, 227, 208, 0.14);
   --rule-strong:        rgba(237, 227, 208, 0.26);
+
+  /* Status dots — lightened + desaturated for the warm-dark surface; the
+     resting indigo in particular comes way up from #051094 (near-invisible
+     on dark). */
+  --status-working:     #3FBF8B;
+  --status-breaking:    #F0C265;
+  --status-resting:     #8C9CE8;
+  --status-away:        #FF6A55;
 }
 
 /* ============================================================

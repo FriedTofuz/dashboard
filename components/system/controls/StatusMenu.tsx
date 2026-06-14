@@ -21,32 +21,33 @@ interface StatusDef {
 }
 
 /** Menu order is locked per the v2.2 spec: Working → Breaking → Resting → Away.
- *  Dot colors are pinned to the v2.3 spec hex values so they stay constant
- *  regardless of accent theme (the dot is the status signal, not the theme). */
+ *  Dot colors come from the `--status-*` CSS vars (v2.6) so they stay constant
+ *  across accent themes but lighten/desaturate in dark mode — the old pinned
+ *  hexes (esp. resting #051094) were near-invisible on the warm-dark paper. */
 const STATUSES: StatusDef[] = [
   {
     id: 'working',
     label: 'Working',
     description: 'On a task',
-    dot: '#00A86B',
+    dot: 'var(--status-working)',
   },
   {
     id: 'breaking',
     label: 'Breaking',
     description: 'Short break',
-    dot: '#FDB515',
+    dot: 'var(--status-breaking)',
   },
   {
     id: 'resting',
     label: 'Resting',
     description: 'Sleep / nap / eat · enables dark mode',
-    dot: '#051094',
+    dot: 'var(--status-resting)',
   },
   {
     id: 'away',
     label: 'Away',
     description: 'Out of office · today logged as rest day',
-    dot: '#FF2800',
+    dot: 'var(--status-away)',
   },
 ];
 
