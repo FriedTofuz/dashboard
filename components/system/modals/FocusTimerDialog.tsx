@@ -6,7 +6,6 @@ import { getDb, type Subtask } from '@/lib/idb/db';
 import { pauseTimer, updateTask } from '@/lib/idb/tasks';
 import { useTimerStore } from '@/lib/store/useTimerStore';
 import { useUiStore } from '@/lib/store/useUiStore';
-import { elapsedLabel } from '@/lib/time/dayKey';
 import { renderRichText } from '@/lib/richText';
 import { cn } from '@/lib/utils';
 

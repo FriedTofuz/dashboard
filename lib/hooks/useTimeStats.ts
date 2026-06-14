@@ -20,16 +20,6 @@ export interface TimeStats {
   workedDaysTotal: number;
 }
 
-/** Tracked work seconds for one day = Σ over its tasks of the real time on
- *  the clock: actual_ms for finished tasks, else accumulated elapsed_ms. */
-function workSecondsForDay(list: Task[]): number {
-  let ms = 0;
-  for (const t of list) {
-    ms += t.actual_ms != null ? t.actual_ms : t.elapsed_ms;
-  }
-  return Math.round(ms / 1000);
-}
-
 /** Average working time + away-day counts over week / month / year / all-time.
  *  Mirrors the windowed-average approach of useLongTermStats, but on time
  *  rather than completion %. Working time comes from task timers; away days
