@@ -1,15 +1,17 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { getDb } from '@/lib/idb/db';
-import { TaskRow } from './TaskRow';
-import { WorkoutHabitRow } from './WorkoutHabitRow';
+import { HabitCard } from './HabitCard';
 
 interface HabitsSectionProps {
   dayKey: string;
 }
 
+/** v3.0 — Habits render as a card grid (3 per row on desktop, collapsing on
+ *  mobile) rather than a vertical list. The heavy interactions (workout
+ *  exercise checklist, journal mood/Penzu, reading quote prompt) all live
+ *  inside the FocusTimerDialog + per-kind dialogs the cards open. */
 export function HabitsSection({ dayKey }: HabitsSectionProps) {
   const habits = useLiveQuery(
     () =>
@@ -29,13 +31,24 @@ export function HabitsSection({ dayKey }: HabitsSectionProps) {
     [],
   );
 
-  // Fetch the templates so we can branch on kind === 'workout'.
+  // The Day record — used to suppress the section entirely on away days
+  // (matches ensureHabitInstances skipping materialization in habits.ts).
+  const day = useLiveQuery(
+    () => getDb().days.toArray(),
+    [],
+    [],
+  );
+  const awayToday = (day ?? []).find((d) => d.day_key === dayKey)?.away ?? false;
+
+  // Fetch the templates so we can attach the per-habit streak badge.
   const templates = useLiveQuery(
     () => getDb().habit_templates.toArray(),
     [],
     [],
   );
   const templateById = new Map((templates ?? []).map((t) => [t.id, t]));
+
+  if (awayToday) return null;
 
   return (
     <div className="col habits-section" style={{ gap: 18 }}>
@@ -50,39 +63,24 @@ export function HabitsSection({ dayKey }: HabitsSectionProps) {
           style={{
             border: '1.5px solid var(--ochre-deep)',
             borderRadius: 6,
-            padding: '14px 22px',
+            padding: '14px 16px',
             background: 'var(--ochre-tint)',
             position: 'relative',
           }}
         >
           <div
-            aria-hidden
+            className="habits-grid"
             style={{
-              position: 'absolute',
-              top: 8,
-              bottom: 8,
-              left: 0,
-              width: 3,
-              background: 'var(--ochre)',
-              borderRadius: 2,
-              opacity: 0.7,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gap: 12,
             }}
-          />
-
-          <SortableContext
-            items={habits.map((h) => `task-${h.id}`)}
-            strategy={verticalListSortingStrategy}
           >
-            <div className="col" style={{ gap: 0 }}>
-              {habits.map((h, i) => {
-                const tmpl = h.template_id ? templateById.get(h.template_id) : undefined;
-                if (tmpl?.kind === 'workout') {
-                  return <WorkoutHabitRow key={h.id} task={h} template={tmpl} />;
-                }
-                return <TaskRow key={h.id} task={h} index={i} showNumber={false} showSkip />;
-              })}
-            </div>
-          </SortableContext>
+            {habits.map((h) => {
+              const tmpl = h.template_id ? templateById.get(h.template_id) : undefined;
+              return <HabitCard key={h.id} task={h} template={tmpl} />;
+            })}
+          </div>
         </div>
       )}
     </div>

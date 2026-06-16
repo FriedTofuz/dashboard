@@ -7,6 +7,52 @@ import { isHabitScheduledFor } from '@/lib/time/dayKey';
 function newId() { return crypto.randomUUID(); }
 function now() { return Date.now(); }
 
+/** v3.0 — Default seed for a built-in habit kind. Returns the shape used
+ *  by `createHabit` (no id/user_id/created_at). Workout uses `daily`
+ *  recurrence; the per-exercise days-of-week filter is what actually
+ *  schedules the body of the workout. */
+export function builtinHabitSeed(
+  kind: Extract<HabitTemplate['kind'], 'workout' | 'reading' | 'journal'>,
+): Omit<HabitTemplate, 'id' | 'user_id' | 'created_at'> {
+  if (kind === 'workout') {
+    return {
+      title: 'Workout',
+      est_minutes: 60,
+      recurrence: 'daily',
+      recurrence_days: null,
+      weight: 1,
+      active: true,
+      sort_order: 0,
+      kind: 'workout',
+      workout_data: null,
+    };
+  }
+  if (kind === 'reading') {
+    return {
+      title: 'Reading',
+      est_minutes: 20,
+      recurrence: 'daily',
+      recurrence_days: null,
+      weight: 1,
+      active: true,
+      sort_order: 0,
+      kind: 'reading',
+      workout_data: null,
+    };
+  }
+  return {
+    title: 'Journal',
+    est_minutes: 10,
+    recurrence: 'daily',
+    recurrence_days: null,
+    weight: 1,
+    active: true,
+    sort_order: 0,
+    kind: 'journal',
+    workout_data: null,
+  };
+}
+
 export async function createHabit(
   data: Omit<HabitTemplate, 'id' | 'user_id' | 'created_at'>,
   userId: string,
@@ -82,9 +128,15 @@ export async function deleteHabit(id: string): Promise<void> {
 }
 
 /** Materialize habit instances for `dayKey` — idempotent, and dedupes any
- *  duplicate instances that may have crept in via concurrent device writes. */
+ *  duplicate instances that may have crept in via concurrent device writes.
+ *
+ *  v3.0: skip materialization entirely if the day is marked away. Historical
+ *  habit instances on already-away days are left alone (they're history). */
 export async function ensureHabitInstances(dayKey: string, userId: string): Promise<void> {
   const db = getDb();
+
+  const day = await db.days.get([userId, dayKey]);
+  if (day?.away) return;
 
   const templates = await db.habit_templates
     .where('user_id')
@@ -139,18 +191,42 @@ export async function ensureHabitInstances(dayKey: string, userId: string): Prom
     // For workout templates, build a description from today's exercises so it
     // shows up in the task row's secondary line; structured rendering happens
     // via the workout panel.
+    //
+    // v3.0: prefer the new exercises table (lib/idb/exercises.ts). The
+    // per-template workout_data structure is a legacy fallback kept readable
+    // until users migrate their plans. We avoid a static import of
+    // exercises.ts here because it doesn't exist on legacy paths; the
+    // query is small enough to do inline.
     let description: string | undefined;
-    if (tmpl.kind === 'workout' && tmpl.workout_data) {
+    if (tmpl.kind === 'workout') {
       const dow = new Date(`${dayKey}T00:00:00`).getDay();
-      const plan = tmpl.workout_data[dow];
-      if (plan && plan.exercises.length > 0) {
+      const todays = await db.exercises
+        .where('user_id')
+        .equals(userId)
+        .filter((e) => !e.archived && e.days_of_week.includes(dow))
+        .toArray();
+      todays.sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === 'warmup' ? -1 : 1;
+        return a.sort_order - b.sort_order;
+      });
+      if (todays.length > 0) {
         const lines: string[] = [];
-        if (plan.title) lines.push(plan.title);
-        for (const ex of plan.exercises) {
-          const w = ex.weight ? ` @ ${ex.weight}` : '';
-          lines.push(`${ex.sets}×${ex.reps} ${ex.name}${w}`);
+        for (const ex of todays) {
+          const w = ex.weight_default ? ` @ ${ex.weight_default}` : '';
+          lines.push(`${ex.sets_default}×${ex.reps_default} ${ex.name}${w}`);
         }
         description = lines.join('\n');
+      } else if (tmpl.workout_data) {
+        const plan = tmpl.workout_data[dow];
+        if (plan && plan.exercises.length > 0) {
+          const lines: string[] = [];
+          if (plan.title) lines.push(plan.title);
+          for (const ex of plan.exercises) {
+            const w = ex.weight ? ` @ ${ex.weight}` : '';
+            lines.push(`${ex.sets}×${ex.reps} ${ex.name}${w}`);
+          }
+          description = lines.join('\n');
+        }
       }
     }
 

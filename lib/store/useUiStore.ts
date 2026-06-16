@@ -93,6 +93,18 @@ interface UiState {
   focusTimerOpen: boolean;
   setFocusTimerOpen: (open: boolean) => void;
 
+  /** v3.0 journal habit popup — opened by clicking ▶ on a journal-kind habit.
+   *  Holds the task id so the dialog can mark it done on save. */
+  journalTaskId: string | null;
+  openJournalDialog: (taskId: string) => void;
+  closeJournalDialog: () => void;
+
+  /** v3.0 reading habit quote prompt — opened when a reading-kind habit is
+   *  finished. Holds the task id (used only for keying the modal). */
+  quotePromptTaskId: string | null;
+  openQuotePrompt: (taskId: string) => void;
+  closeQuotePrompt: () => void;
+
   syncStatus: 'idle' | 'syncing' | 'error';
   setSyncStatus: (s: 'idle' | 'syncing' | 'error') => void;
 
@@ -159,6 +171,14 @@ export const useUiStore = create<UiState>()((set) => ({
 
   focusTimerOpen: false,
   setFocusTimerOpen: (open) => set({ focusTimerOpen: open }),
+
+  journalTaskId: null,
+  openJournalDialog: (taskId) => set({ journalTaskId: taskId }),
+  closeJournalDialog: () => set({ journalTaskId: null }),
+
+  quotePromptTaskId: null,
+  openQuotePrompt: (taskId) => set({ quotePromptTaskId: taskId }),
+  closeQuotePrompt: () => set({ quotePromptTaskId: null }),
 
   syncStatus: 'idle',
   setSyncStatus: (s) => set({ syncStatus: s }),

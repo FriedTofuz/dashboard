@@ -13,6 +13,8 @@ import {
   type Card,
   type FinanceEntry,
   type Settings,
+  type Exercise,
+  type ExerciseLog,
 } from './db';
 
 let _flushing = false;
@@ -521,6 +523,36 @@ export function subscribeRealtime(userId: string): () => void {
         }
       },
     )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'exercises', filter: `user_id=eq.${userId}` },
+      async (payload) => {
+        const db = getDb();
+        if (payload.eventType === 'DELETE') {
+          await db.exercises.delete((payload.old as { id: string }).id);
+        } else if (payload.new) {
+          const remote = remoteRowToExercise(payload.new as Record<string, unknown>);
+          const local = await db.exercises.get(remote.id);
+          if (!local || remote.updated_at > local.updated_at) {
+            await db.exercises.put(remote);
+          }
+        }
+      },
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'exercise_logs', filter: `user_id=eq.${userId}` },
+      async (payload) => {
+        const db = getDb();
+        if (payload.eventType === 'DELETE') {
+          await db.exercise_logs.delete((payload.old as { id: string }).id);
+        } else if (payload.new) {
+          const remote = remoteRowToExerciseLog(payload.new as Record<string, unknown>);
+          const local = await db.exercise_logs.get(remote.id);
+          if (!local) await db.exercise_logs.put(remote);
+        }
+      },
+    )
     .subscribe();
 
   return () => {
@@ -548,6 +580,8 @@ export async function pullAll(userId: string): Promise<void> {
     pullContacts(userId),
     pullCards(userId),
     pullFinances(userId),
+    pullExercises(userId),
+    pullExerciseLogs(userId),
   ]);
 }
 
@@ -644,7 +678,81 @@ function remoteRowToDay(row: Record<string, unknown>): Day {
     deficit_seconds: (row.deficit_seconds as number) ?? 0,
     logged_at:       row.logged_at ? new Date(row.logged_at as string).getTime() : null,
     away:            (row.away as boolean | null) ?? false,
+    mood:            (row.mood as number | null) ?? null,
   };
+}
+
+function remoteRowToExercise(row: Record<string, unknown>): Exercise {
+  return {
+    id:              row.id as string,
+    user_id:         row.user_id as string,
+    name:            (row.name as string) ?? '',
+    kind:            (row.kind as Exercise['kind']) ?? 'exercise',
+    days_of_week:    (row.days_of_week as number[] | null) ?? [],
+    sets_default:    (row.sets_default as number) ?? 3,
+    reps_default:    (row.reps_default as number) ?? 10,
+    weight_default:  (row.weight_default as string | null) ?? null,
+    notes:           (row.notes as string | undefined) ?? undefined,
+    all_time_sets:   (row.all_time_sets as number) ?? 0,
+    all_time_reps:   (row.all_time_reps as number) ?? 0,
+    sort_order:      (row.sort_order as number) ?? 0,
+    archived:        (row.archived as boolean) ?? false,
+    created_at:      new Date(row.created_at as string).getTime(),
+    updated_at:      new Date(row.updated_at as string).getTime(),
+  };
+}
+
+function remoteRowToExerciseLog(row: Record<string, unknown>): ExerciseLog {
+  return {
+    id:           row.id as string,
+    user_id:      row.user_id as string,
+    exercise_id:  row.exercise_id as string,
+    task_id:      row.task_id as string,
+    day_key:      row.day_key as string,
+    sets:         (row.sets as number) ?? 0,
+    reps:         (row.reps as number) ?? 0,
+    weight:       (row.weight as string | null) ?? null,
+    notes:        (row.notes as string | undefined) ?? undefined,
+    created_at:   new Date(row.created_at as string).getTime(),
+  };
+}
+
+export async function pullExercises(userId: string): Promise<void> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('exercises')
+    .select('*')
+    .eq('user_id', userId);
+  if (error) {
+    console.warn('[sync] pull exercises failed', error);
+    return;
+  }
+  const db = getDb();
+  for (const row of data ?? []) {
+    const remote = remoteRowToExercise(row);
+    const local = await db.exercises.get(remote.id);
+    if (!local || remote.updated_at > local.updated_at) {
+      await db.exercises.put(remote);
+    }
+  }
+}
+
+export async function pullExerciseLogs(userId: string): Promise<void> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('exercise_logs')
+    .select('*')
+    .eq('user_id', userId);
+  if (error) {
+    console.warn('[sync] pull exercise_logs failed', error);
+    return;
+  }
+  const db = getDb();
+  for (const row of data ?? []) {
+    const remote = remoteRowToExerciseLog(row);
+    const local = await db.exercise_logs.get(remote.id);
+    if (!local) await db.exercise_logs.put(remote);
+  }
 }
 
 function remoteRowToNotepadPage(row: Record<string, unknown>): NotepadPage {

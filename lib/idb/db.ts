@@ -3,7 +3,7 @@ import Dexie, { type Table } from 'dexie';
 export type TaskState = 'open' | 'running' | 'paused' | 'done';
 export type Recurrence = 'daily' | 'weekday' | 'weekly' | 'custom';
 
-export type HabitKind = 'habit' | 'workout';
+export type HabitKind = 'habit' | 'workout' | 'reading' | 'journal';
 
 /** One exercise within a workout day. */
 export interface WorkoutExercise {
@@ -125,6 +125,47 @@ export interface Day {
    *  render in the streak strip with the secondary accent (ochre / gold)
    *  and are skipped by the streak count. */
   away?: boolean;
+  /** v3.0 — journal habit "today's mood" snapshot, 1–10. null = unset. */
+  mood?: number | null;
+}
+
+/** v3.0 — Exercise library entry. Each exercise has a recurring set of
+ *  weekdays it appears on; the workout-habit instance for a given day pulls
+ *  its description from these. all_time_* are cumulative counters bumped on
+ *  every session log. */
+export interface Exercise {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: 'exercise' | 'warmup';
+  /** 0–6 (Sun–Sat). Empty = never appears. */
+  days_of_week: number[];
+  sets_default: number;
+  reps_default: number;
+  weight_default?: string | null;
+  notes?: string;
+  /** Cumulative — every logged session adds `sets` and `sets * reps`. */
+  all_time_sets: number;
+  all_time_reps: number;
+  sort_order: number;
+  archived: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+/** v3.0 — Per-session exercise log row written when a workout task finishes. */
+export interface ExerciseLog {
+  id: string;
+  user_id: string;
+  exercise_id: string;
+  /** The workout-habit Task instance this log belongs to. */
+  task_id: string;
+  day_key: string;
+  sets: number;
+  reps: number;
+  weight?: string | null;
+  notes?: string;
+  created_at: number;
 }
 
 export interface NotepadPage {
@@ -274,6 +315,8 @@ export class SunflowerDB extends Dexie {
   contacts!: Table<Contact>;
   cards!: Table<Card>;
   finance_entries!: Table<FinanceEntry>;
+  exercises!: Table<Exercise>;
+  exercise_logs!: Table<ExerciseLog>;
   write_queue!: Table<WriteQueueItem>;
 
   constructor() {
@@ -416,6 +459,30 @@ export class SunflowerDB extends Dexie {
         await tx.table('settings').toCollection().modify((s) => {
           if (s.card_encryption_enabled === undefined) s.card_encryption_enabled = false;
           if (s.ui_max_width_px === undefined) s.ui_max_width_px = null;
+        });
+      });
+    // v9 — v3.0 habits rework: exercise library + per-session logs + Day.mood.
+    this.version(9)
+      .stores({
+        tasks:          'id, user_id, day_key, template_id, state, updated_at, [user_id+day_key], [user_id+template_id+day_key]',
+        habit_templates:'id, user_id, active, kind, [user_id+active]',
+        days:           '[user_id+day_key], user_id, day_key',
+        notepad_pages:  'id, user_id, archived, updated_at, [user_id+archived]',
+        settings:       'user_id',
+        labels:         'id, user_id, name, [user_id+name]',
+        task_labels:    'id, task_id, label_id, user_id, [task_id+label_id], [user_id+label_id]',
+        passwords:      'id, user_id, name, updated_at, [user_id+name]',
+        contacts:       'id, user_id, last_name, first_name, updated_at',
+        cards:          'id, user_id, name, kind, updated_at, [user_id+kind]',
+        finance_entries:'id, user_id, week_start, updated_at, [user_id+week_start]',
+        exercises:      'id, user_id, name, archived, sort_order, [user_id+archived]',
+        exercise_logs:  'id, user_id, exercise_id, day_key, task_id, [user_id+day_key], [user_id+exercise_id]',
+        write_queue:    '++id, table, row_id, attempted_at',
+      })
+      .upgrade(async (tx) => {
+        // Default mood to null on every existing day so reads are explicit.
+        await tx.table('days').toCollection().modify((d) => {
+          if (d.mood === undefined) d.mood = null;
         });
       });
   }

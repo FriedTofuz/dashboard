@@ -8,12 +8,17 @@ import {
   uncompleteTask,
 } from '@/lib/idb/tasks';
 import { useUiStore } from '@/lib/store/useUiStore';
-import type { Task } from '@/lib/idb/db';
+import type { HabitKind, Task } from '@/lib/idb/db';
 
 interface TaskStartMenuProps {
   task: Task;
   /** Diameter of the leading control. Defaults to 22. */
   size?: number;
+  /** v3.0 — if the task is a built-in habit (workout/reading/journal), the
+   *  menu wires per-kind side-effects: journal opens the JournalDialog
+   *  instead of starting the timer, reading opens the QuotePromptDialog
+   *  after Finish, etc. */
+  habitKind?: HabitKind;
 }
 
 type Action = { label: string; run: () => void; tone?: 'sage' | 'terra' };
@@ -21,8 +26,10 @@ type Action = { label: string; run: () => void; tone?: 'sage' | 'terra' };
 /** Leading task control (v2.6) — replaces the checkbox. A ▶ triangle that
  *  opens a small state-aware menu: Start / Continue / Pause / Finish / Reopen.
  *  Finishing routes through the existing CompletionPrompt via requestCompletion. */
-export function TaskStartMenu({ task, size = 22 }: TaskStartMenuProps) {
+export function TaskStartMenu({ task, size = 22, habitKind }: TaskStartMenuProps) {
   const requestCompletion = useUiStore((s) => s.requestCompletion);
+  const openJournalDialog = useUiStore((s) => s.openJournalDialog);
+  const openQuotePrompt = useUiStore((s) => s.openQuotePrompt);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -52,22 +59,36 @@ export function TaskStartMenu({ task, size = 22 }: TaskStartMenuProps) {
 
   function close() { setOpen(false); }
 
+  // v3.0 — per-kind action wiring for built-in habits. Journal skips the
+  // timer entirely (the dialog IS the interaction); reading uses the normal
+  // timer flow but routes Finish through the quote-capture popup before
+  // landing on the CompletionPrompt. Workout falls through to the normal
+  // path — its checklist lives inside FocusTimerDialog.
+  const journalStart = () => openJournalDialog(task.id);
+  const finishWithQuotePrompt = () => {
+    openQuotePrompt(task.id);
+    requestCompletion(task.id);
+  };
+  const startAction: Action = habitKind === 'journal'
+    ? { label: 'Journal', run: journalStart, tone: 'sage' }
+    : { label: 'Start', run: () => void startTimer(task.id) };
+  const continueAction: Action = habitKind === 'journal'
+    ? { label: 'Journal', run: journalStart, tone: 'sage' }
+    : { label: 'Continue', run: () => void startTimer(task.id) };
+  const finishAction: Action = habitKind === 'reading'
+    ? { label: 'Finish', run: finishWithQuotePrompt, tone: 'sage' }
+    : { label: 'Finish', run: () => requestCompletion(task.id), tone: 'sage' };
+
   const actions: Action[] = isDone
     ? [{ label: 'Reopen', run: () => void uncompleteTask(task.id) }]
     : isRunning
       ? [
           { label: 'Pause', run: () => void pauseTimer(task.id), tone: 'terra' },
-          { label: 'Finish', run: () => requestCompletion(task.id), tone: 'sage' },
+          finishAction,
         ]
       : isPaused
-        ? [
-            { label: 'Continue', run: () => void startTimer(task.id) },
-            { label: 'Finish', run: () => requestCompletion(task.id), tone: 'sage' },
-          ]
-        : [
-            { label: 'Start', run: () => void startTimer(task.id) },
-            { label: 'Finish', run: () => requestCompletion(task.id), tone: 'sage' },
-          ];
+        ? [continueAction, finishAction]
+        : [startAction, finishAction];
 
   // Glyph: ✓ on done, ⏸ while running, ▶ otherwise (the right-facing start
   // triangle the spec called for).
