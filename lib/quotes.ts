@@ -69,3 +69,16 @@ export function quoteIndexForDay(dayKey: string, listLength: number): number {
   const diffDays = Math.max(0, Math.floor((day - epoch) / 86_400_000));
   return diffDays % listLength;
 }
+
+/** v3.0 — append-only writer used by the reading-habit quote prompt. Reads
+ *  the existing list, appends the new strings, writes back, and fires the
+ *  same change event so any open QuotesManager refreshes. */
+export function appendQuotes(lines: string[]): void {
+  if (typeof window === 'undefined') return;
+  const cleaned = lines
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (cleaned.length === 0) return;
+  const next = readStorage().concat(cleaned);
+  writeStorage(next);
+}

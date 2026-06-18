@@ -8,7 +8,13 @@ import {
   type WorkoutData,
   type WorkoutExercise,
 } from '@/lib/idb/db';
-import { createHabit, updateHabit, deleteHabit } from '@/lib/idb/habits';
+import {
+  createHabit,
+  updateHabit,
+  deleteHabit,
+  builtinHabitSeed,
+} from '@/lib/idb/habits';
+import { ExercisesEditor } from '@/components/system/modals/ExercisesEditor';
 import { useUiStore } from '@/lib/store/useUiStore';
 import { confirm as themedConfirm } from '@/lib/store/useConfirmStore';
 import { toast } from '@/lib/store/useToastStore';
@@ -207,11 +213,14 @@ export function HabitTemplatesEditorBody({ userId, onClose }: BodyProps) {
 
         {!editing && (
           <>
-            <div className="col gap-1">
-              {(habits ?? []).length === 0 && (
-                <p className="muted caption italic">no habits yet — add your first.</p>
+            <BuiltinHabitsStrip userId={userId} habits={habits ?? []} />
+
+            <div className="col gap-1" style={{ marginTop: 8 }}>
+              <span className="tiny" style={{ letterSpacing: '0.1em' }}>your habits</span>
+              {(habits ?? []).filter((h) => h.kind === 'habit' || h.kind == null).length === 0 && (
+                <p className="muted caption italic">no custom habits yet — add your first.</p>
               )}
-              {(habits ?? []).map((h) => (
+              {(habits ?? []).filter((h) => h.kind === 'habit' || h.kind == null).map((h) => (
                 <button
                   key={h.id}
                   type="button"
@@ -610,6 +619,143 @@ export function HabitTemplatesEditorBody({ userId, onClose }: BodyProps) {
             </div>
           </div>
         )}
+    </div>
+  );
+}
+
+// ── v3.0 built-in habits toggle strip ────────────────────────────────────
+
+type BuiltinKind = 'workout' | 'reading' | 'journal';
+
+const BUILTIN_META: Record<BuiltinKind, { label: string; emoji: string; description: string }> = {
+  workout: {
+    label: 'Workout',
+    emoji: '🏋️',
+    description: 'tracks exercises per weekday · logs sets/reps all-time',
+  },
+  reading: {
+    label: 'Reading',
+    emoji: '📖',
+    description: 'daily reading timer · prompts for quotes when finished',
+  },
+  journal: {
+    label: 'Journal',
+    emoji: '✎',
+    description: 'opens Penzu + logs today’s mood 1–10',
+  },
+};
+
+interface BuiltinHabitsStripProps {
+  userId: string;
+  habits: HabitTemplate[];
+}
+
+function BuiltinHabitsStrip({ userId, habits }: BuiltinHabitsStripProps) {
+  const [expanded, setExpanded] = useState<BuiltinKind | null>(null);
+
+  const lookup = new Map<BuiltinKind, HabitTemplate>();
+  for (const h of habits) {
+    if (h.kind === 'workout' || h.kind === 'reading' || h.kind === 'journal') {
+      // Pick the first hit per kind — built-ins are singletons.
+      if (!lookup.has(h.kind)) lookup.set(h.kind, h);
+    }
+  }
+
+  async function toggle(kind: BuiltinKind) {
+    const existing = lookup.get(kind);
+    if (existing) {
+      await updateHabit(existing.id, { active: !existing.active });
+      toast(`${BUILTIN_META[kind].label.toLowerCase()} ${existing.active ? 'off' : 'on'}`);
+    } else {
+      await createHabit(builtinHabitSeed(kind), userId);
+      toast(`${BUILTIN_META[kind].label.toLowerCase()} on`);
+    }
+  }
+
+  return (
+    <div
+      className="col"
+      style={{
+        gap: 6,
+        border: '1.5px solid var(--ochre-deep)',
+        borderRadius: 6,
+        padding: '12px 14px',
+        background: 'var(--ochre-tint)',
+      }}
+    >
+      <span className="tiny" style={{ letterSpacing: '0.1em' }}>built-in habits</span>
+      {(Object.keys(BUILTIN_META) as BuiltinKind[]).map((kind) => {
+        const meta = BUILTIN_META[kind];
+        const existing = lookup.get(kind);
+        const active = existing?.active ?? false;
+        const isExpanded = expanded === kind;
+        return (
+          <div key={kind} className="col" style={{ gap: 6 }}>
+            <div className="row items-center" style={{ gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => void toggle(kind)}
+                role="switch"
+                aria-checked={active}
+                aria-label={`Toggle ${meta.label}`}
+                className="wobble transition-colors"
+                style={{
+                  width: 36, height: 20, borderRadius: 999,
+                  border: '1.5px solid var(--ink-soft)',
+                  background: active ? 'var(--sage)' : 'var(--paper)',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  padding: 0,
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    top: 1,
+                    left: active ? 17 : 1,
+                    width: 14, height: 14, borderRadius: '50%',
+                    background: active ? 'var(--paper)' : 'var(--ink-soft)',
+                    transition: 'left 120ms ease',
+                  }}
+                />
+              </button>
+              <span style={{ fontSize: 18 }} aria-hidden>{meta.emoji}</span>
+              <div className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
+                <span className="font-hand text-body">{meta.label}</span>
+                <span className="tiny" style={{ color: 'var(--ink-faint)' }}>
+                  {meta.description}
+                </span>
+              </div>
+              {kind === 'workout' && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded((prev) => (prev === 'workout' ? null : 'workout'))}
+                  className="tiny"
+                  style={{
+                    background: 'transparent', border: '1px solid var(--ink-soft)',
+                    borderRadius: 4, padding: '2px 8px', cursor: 'pointer',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  {isExpanded ? 'hide exercises' : 'manage exercises'}
+                </button>
+              )}
+            </div>
+            {kind === 'workout' && isExpanded && (
+              <div
+                style={{
+                  borderTop: '1px solid var(--ochre-deep)',
+                  marginTop: 4,
+                }}
+              >
+                <ExercisesEditor userId={userId} />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

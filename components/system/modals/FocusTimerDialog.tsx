@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb, type Subtask } from '@/lib/idb/db';
+import { getDb, type Exercise, type Subtask, type WorkoutProgress } from '@/lib/idb/db';
 import { pauseTimer, updateTask } from '@/lib/idb/tasks';
+import { logExerciseSession, getTodaysExercises } from '@/lib/idb/exercises';
 import { useTimerStore } from '@/lib/store/useTimerStore';
 import { useUiStore } from '@/lib/store/useUiStore';
 import { renderRichText } from '@/lib/richText';
@@ -23,6 +24,31 @@ export function FocusTimerDialog() {
   const running = useLiveQuery(
     () => getDb().tasks.where('state').equals('running').first(),
     [],
+  );
+
+  // v3.0 — resolve the running task's template kind so we can branch the
+  // dialog body for workout/reading/journal. Workout shows an exercise
+  // checklist; reading routes Finish through the quote prompt. Journal
+  // never opens this dialog (TaskStartMenu skips startTimer).
+  const template = useLiveQuery(
+    async () =>
+      running?.template_id
+        ? await getDb().habit_templates.get(running.template_id)
+        : undefined,
+    [running?.template_id],
+  );
+  const habitKind = template?.kind;
+  const isWorkout = habitKind === 'workout';
+
+  // For workout tasks, pull today's exercises so the body can render the
+  // structured checklist. Falls through to empty array when not workout.
+  const todaysExercises = useLiveQuery(
+    async () => {
+      if (!isWorkout || !running?.user_id || !running.day_key) return [];
+      return getTodaysExercises(running.user_id, running.day_key);
+    },
+    [isWorkout, running?.user_id, running?.day_key],
+    [] as Exercise[],
   );
 
   // Auto-open when a task starts running / switches; auto-close when nothing
@@ -62,11 +88,46 @@ export function FocusTimerDialog() {
   const s = Math.floor((liveElapsed % 60_000) / 1000);
 
   const subtasks = running.subtasks ?? [];
+  const workoutProgress: WorkoutProgress = running.workout_progress ?? {};
 
   async function toggleSubtask(id: string) {
     if (!running) return;
     const next = subtasks.map((st) => (st.id === id ? { ...st, done: !st.done } : st));
     await updateTask(running.id, { subtasks: next });
+  }
+
+  async function setSetsDone(exerciseId: string, value: number, max: number) {
+    if (!running) return;
+    const clamped = Math.max(0, Math.min(value, max));
+    const next: WorkoutProgress = {
+      ...workoutProgress,
+      [exerciseId]: { setsDone: clamped },
+    };
+    await updateTask(running.id, { workout_progress: next });
+  }
+
+  // v3.0 — on Finish for a workout task, drain workout_progress into
+  // exercise_logs (also bumps all-time totals) before routing to the
+  // CompletionPrompt. For non-workouts we just route to completion.
+  async function handleFinish() {
+    if (!running) return;
+    if (isWorkout && todaysExercises && todaysExercises.length > 0) {
+      for (const ex of todaysExercises) {
+        const done = workoutProgress[ex.id]?.setsDone ?? 0;
+        if (done <= 0) continue;
+        await logExerciseSession({
+          userId: running.user_id,
+          exerciseId: ex.id,
+          taskId: running.id,
+          dayKey: running.day_key ?? '',
+          sets: done,
+          reps: ex.reps_default,
+          weight: ex.weight_default ?? null,
+        });
+      }
+    }
+    requestCompletion(running.id);
+    setOpen(false);
   }
 
   return (
@@ -158,8 +219,87 @@ export function FocusTimerDialog() {
           </span>
         </div>
 
+        {/* v3.0 — workout exercise checklist (replaces description + subtasks
+            for workout-kind tasks). Tap the pips to mark sets done. */}
+        {isWorkout && todaysExercises && todaysExercises.length > 0 && (
+          <div className="col" style={{ gap: 6 }}>
+            <span className="tiny" style={{ letterSpacing: '0.14em' }}>
+              today&apos;s lift · tap the pips
+            </span>
+            <div className="col" style={{ gap: 6 }}>
+              {todaysExercises.map((ex) => {
+                const done = workoutProgress[ex.id]?.setsDone ?? 0;
+                return (
+                  <div
+                    key={ex.id}
+                    className="row items-center"
+                    style={{
+                      gap: 10,
+                      padding: '6px 8px',
+                      borderRadius: 4,
+                      background: 'var(--paper-warm)',
+                      border: '1px solid var(--rule)',
+                    }}
+                  >
+                    <div className="col" style={{ flex: 1, minWidth: 0, gap: 0 }}>
+                      <span
+                        className="hand"
+                        style={{ fontSize: 15, color: 'var(--ink)', overflowWrap: 'anywhere' }}
+                      >
+                        {ex.kind === 'warmup' && (
+                          <span
+                            className="tiny"
+                            style={{
+                              padding: '1px 5px', borderRadius: 3,
+                              background: 'var(--sage-tint)', color: 'var(--sage-deep)',
+                              letterSpacing: '0.08em', marginRight: 6,
+                            }}
+                          >
+                            warmup
+                          </span>
+                        )}
+                        {ex.name}
+                      </span>
+                      <span className="tiny num muted">
+                        {ex.sets_default}×{ex.reps_default}
+                        {ex.weight_default ? ` @ ${ex.weight_default}` : ''}
+                      </span>
+                    </div>
+                    <div className="row" style={{ gap: 4 }}>
+                      {Array.from({ length: ex.sets_default }).map((_, i) => {
+                        const filled = i < done;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            aria-label={`Set ${i + 1}`}
+                            onClick={() =>
+                              void setSetsDone(
+                                ex.id,
+                                filled ? i : i + 1,
+                                ex.sets_default,
+                              )
+                            }
+                            style={{
+                              width: 16, height: 16,
+                              borderRadius: '50%',
+                              border: '1.5px solid var(--sage-deep)',
+                              background: filled ? 'var(--sage-deep)' : 'transparent',
+                              padding: 0, cursor: 'pointer',
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Description */}
-        {running.description && (
+        {!isWorkout && running.description && (
           <p
             className="hand task-description"
             style={{
@@ -171,8 +311,9 @@ export function FocusTimerDialog() {
           </p>
         )}
 
-        {/* Checklist */}
-        {subtasks.length > 0 && (
+        {/* Checklist — hidden for workout since the exercise pips already
+            carry the structured progress. */}
+        {!isWorkout && subtasks.length > 0 && (
           <div className="col" style={{ gap: 4 }}>
             <span className="tiny" style={{ letterSpacing: '0.14em' }}>
               Checklist · {subtasks.filter((st) => st.done).length}/{subtasks.length}
@@ -230,7 +371,7 @@ export function FocusTimerDialog() {
           </button>
           <button
             type="button"
-            onClick={() => { requestCompletion(running.id); setOpen(false); }}
+            onClick={() => { void handleFinish(); }}
             className="ui-b wobble transition-colors"
             style={{
               flex: 1, border: '1.5px solid var(--sage-deep)', background: 'var(--sage)',

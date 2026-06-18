@@ -25,6 +25,8 @@ import { SettingsModal } from '@/components/system/modals/SettingsModal';
 import { LogbookModal } from '@/components/system/modals/LogbookModal';
 import { BreakTimerDialog } from '@/components/system/modals/BreakTimerDialog';
 import { FocusTimerDialog } from '@/components/system/modals/FocusTimerDialog';
+import { JournalDialog } from '@/components/system/modals/JournalDialog';
+import { QuotePromptDialog } from '@/components/system/modals/QuotePromptDialog';
 import { FinancesModal } from '@/components/system/modals/FinancesModal';
 import { ShortcutsListener } from '@/components/system/providers/ShortcutsListener';
 import { Footer } from '@/components/layout/Footer';
@@ -144,6 +146,8 @@ export function DesktopDashboard({ userId }: DesktopDashboardProps) {
       <FinancesModal userId={userId} />
       <BreakTimerDialog userId={userId} />
       <FocusTimerDialog />
+      <JournalDialog />
+      <QuotePromptDialog />
       <ManageLabelsModal userId={userId} />
       <QuotesManagerModal />
     </div>

@@ -77,14 +77,21 @@ export function useStats(currentDayKey: string): Stats {
     if (d.away) awaySet.add(d.day_key);
   }
 
+  // v3.0 — past days with zero R3 + zero non-habit tasks render as away
+  // (rest day) derivedly, without mutating the Day record. Today is exempt
+  // so the user can still add their first task without it being branded as
+  // a rest day. Explicit day.away always wins.
+  const today = currentDayKey;
   const heatmap: DayHeatCell[] = windowKeys.map((day) => {
     const list = byDay.get(day) ?? [];
+    const has = dayHasContent(list);
+    const effectivelyAway = awaySet.has(day) || (!has && day < today);
     return {
       day,
       pct: progressForDay(list).value,
-      hasContent: dayHasContent(list),
+      hasContent: has,
       logged: loggedSet.has(day),
-      away: awaySet.has(day),
+      away: effectivelyAway,
     };
   });
 
