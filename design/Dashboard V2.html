@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Sunflower Dashboard — v2 mock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="paper.css" />
+
+<style>
+  /* ============================================================
+     v2 TOKEN OVERRIDES — applied globally, then per-variation
+     ============================================================ */
+  :root {
+    /* paper */
+    --paper:        #F2EADA;
+    --paper-warm:   #E9DFCB;
+    --paper-shadow: #DDD0B6;
+
+    /* ink — darker than v1 */
+    --ink:          #1C1814;
+    --ink-soft:     #3A322B;
+    --ink-faint:    #6E6457;
+
+    /* sage */
+    --sage:         #6B8A5C;
+    --sage-deep:    #4C6B3F;
+    --sage-wash:    #C8D4B8;
+    --sage-tint:    rgba(107, 138, 92, 0.16);
+
+    /* terracotta */
+    --terracotta:        #B85C3E;
+    --terra:             #B85C3E;
+    --terracotta-deep:   #8E3F26;
+    --terra-deep:        #8E3F26;
+    --terracotta-wash:   #EDC8B8;
+    --terra-wash:        #EDC8B8;
+    --terra-tint:        rgba(184, 92, 62, 0.16);
+
+    /* ochre — NEW in v2 */
+    --ochre:        #C98A2E;
+    --ochre-deep:   #9A6618;
+    --ochre-wash:   #EFD9A8;
+    --ochre-tint:   rgba(201, 138, 46, 0.16);
+
+    --rule:         rgba(28, 24, 20, 0.10);
+    --rule-strong:  rgba(28, 24, 20, 0.24);
+
+    --font-ui:      'DM Sans', system-ui, sans-serif;
+    --font-hand:    'Caveat', cursive;
+    --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html, body {
+    margin: 0; padding: 0;
+    font-family: var(--font-ui);
+    background: #ecdfc8;
+    color: var(--ink);
+    font-feature-settings: 'ss01';
+  }
+  [data-dc-canvas-bg] { background: #d9c9aa; }
+
+  /* override paper.css typography classes to use v2 stack */
+  .hand   { font-family: var(--font-hand); font-weight: 600; }
+  .hand-b { font-family: var(--font-hand); font-weight: 700; }
+  .ui     { font-family: var(--font-ui); font-weight: 500; }
+  .ui-b   { font-family: var(--font-ui); font-weight: 600; }
+  .mono   { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.02em; font-size: 12px; }
+  .tiny   { font-family: var(--font-ui); font-weight: 500; font-size: 11px;
+            letter-spacing: 0.12em; text-transform: uppercase;
+            color: var(--ink-faint); }
+  .num    { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+
+  /* layout grid for v2 desktop */
+  .v2-frame { width: 100%; height: 100%; padding: 36px 44px; box-sizing: border-box;
+              display: grid; grid-template-columns: 1fr 480px; gap: 36px; }
+  .v2-col { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+
+  /* date header */
+  .v2-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  .v2-date-display {
+    font-family: var(--font-hand); font-weight: 700;
+    font-size: 56px; line-height: 1; color: var(--ink);
+    position: relative; display: inline-block; padding-bottom: 6px;
+    white-space: nowrap;
+  }
+  .v2-date-display::after {
+    content: ''; position: absolute; left: 0; right: 12px; bottom: -2px;
+    height: 4px; background: var(--terra); border-radius: 2px;
+    filter: url(#wobble); opacity: 0.75;
+  }
+  .v2-strip { display: flex; align-items: center; gap: 10px; }
+  .v2-strip .pill {
+    border: 1.5px solid var(--ink); border-radius: 4px;
+    padding: 4px 10px 2px; min-width: 48px; text-align: center;
+    background: transparent; filter: url(#wobble);
+  }
+  .v2-strip .pill.today {
+    background: var(--terra); color: var(--paper); border-color: var(--terra-deep);
+  }
+  .v2-strip .pill.today .tiny { color: var(--paper); opacity: 0.85; }
+  .v2-strip .pill .num-d { font-family: var(--font-ui); font-weight: 700; font-size: 18px; line-height: 1.2; }
+
+  /* progress card */
+  .v2-card { border: 1.5px solid var(--ink-soft); border-radius: 6px; padding: 20px 24px;
+             filter: url(#wobble); background: var(--paper); }
+  .v2-card-tight { padding: 16px 20px; }
+  .v2-progress-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .v2-progress-head .label { font-family: var(--font-ui); font-weight: 500; font-size: 14px; color: var(--ink-soft); letter-spacing: 0.02em; }
+  .v2-progress-head .pct { font-family: var(--font-ui); font-weight: 700; font-size: 22px; color: var(--sage-deep); font-variant-numeric: tabular-nums; }
+  .v2-bar { position: relative; height: 14px; border: 1.4px solid var(--ink); border-radius: 8px;
+            filter: url(#wobble); background: var(--paper); overflow: hidden; margin-top: 10px; }
+  .v2-bar > span { position: absolute; top: 2px; bottom: 2px; left: 2px;
+    background: repeating-linear-gradient(45deg, var(--sage) 0 6px, var(--sage-deep) 6px 7px);
+    border-radius: 6px; }
+  .v2-progress-sub { margin-top: 8px; font-family: var(--font-ui); font-weight: 500;
+                     font-size: 12px; color: var(--ink-faint); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  /* section header */
+  .v2-section-head { font-family: var(--font-ui); font-weight: 600; font-size: 12px;
+                     letter-spacing: 0.14em; text-transform: uppercase;
+                     display: block; line-height: 1.4; }
+  .v2-section-head .sub { font-family: var(--font-hand); font-weight: 500; font-size: 17px;
+                          color: var(--ink-faint); text-transform: none; letter-spacing: 0;
+                          margin-left: 10px; display: inline; vertical-align: 1px; }
+  .v2-section-head.sage { color: var(--sage-deep); }
+  .v2-section-head.terra { color: var(--terra-deep); }
+  .v2-section-head.ochre { color: var(--ochre-deep); }
+  .v2-section-head.muted { color: var(--ink-faint); }
+
+  /* R3 cards */
+  .v2-r3-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .v2-r3 { background: var(--sage-wash); border: 1.6px solid var(--ink); border-radius: 5px;
+           padding: 16px 18px 14px; filter: url(#wobble); min-height: 132px;
+           display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+  .v2-r3 .r3-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .v2-r3 .r3-meta { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); }
+  .v2-r3 .r3-meta.running { color: var(--terra-deep); font-weight: 500; }
+  .v2-r3 .r3-meta.done    { color: var(--sage-deep); font-weight: 600; font-family: var(--font-ui); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .v2-r3 .r3-label { font-family: var(--font-hand); font-weight: 600; font-size: 24px; line-height: 1.1; color: var(--ink); }
+  .v2-r3 .r3-label.strike { text-decoration: line-through; text-decoration-color: var(--ink); text-decoration-thickness: 2px; color: var(--ink-faint); }
+  .v2-r3 .r3-sub { font-family: var(--font-hand); font-weight: 500; font-size: 16px; color: var(--ink-faint); }
+  .v2-r3.empty {
+    background: transparent; border: 1.5px dashed var(--ink-faint);
+  }
+  .v2-r3 .tape {
+    position: absolute; top: -8px; right: 22px; width: 80px; height: 18px;
+    background: var(--terra-tint); border-left: 1px dashed var(--terra);
+    border-right: 1px dashed var(--terra); transform: rotate(-3deg);
+  }
+
+  /* checkboxes */
+  .v2-box { display: inline-block; width: 18px; height: 18px;
+            border: 1.6px solid var(--ink); border-radius: 3px;
+            filter: url(#wobble); flex-shrink: 0; vertical-align: -3px; position: relative; }
+  .v2-box.checked { background: var(--sage-deep); border-color: var(--sage-deep); }
+  .v2-box.checked::after { content: '✓'; position: absolute; inset: 0; color: var(--paper);
+            font-family: var(--font-hand); font-size: 18px; line-height: 14px; text-align: center;
+            transform: rotate(-6deg); font-weight: 700; }
+  .v2-box.timer::after { content: ''; position: absolute; inset: 3px;
+            background: var(--terra); border-radius: 2px;
+            animation: v2pulse 1.4s ease-in-out infinite; }
+  @keyframes v2pulse {
+    0%,100% { opacity: 0.55; transform: scale(0.85); }
+    50%     { opacity: 1;    transform: scale(1); }
+  }
+
+  /* task lists */
+  .v2-tasks { display: flex; flex-direction: column; gap: 8px; }
+  .v2-task { display: flex; align-items: center; gap: 12px; padding: 4px 0; min-height: 32px; }
+  .v2-task .num-prefix { font-family: var(--font-ui); font-weight: 700; font-size: 14px;
+                         color: var(--ink-faint); width: 18px; text-align: right; }
+  .v2-task .label { font-family: var(--font-hand); font-weight: 600; font-size: 22px;
+                    line-height: 1.15; color: var(--ink); flex: 1; min-width: 0; }
+  .v2-task .label.strike { color: var(--ink-faint); text-decoration: line-through;
+                           text-decoration-color: var(--ink); text-decoration-thickness: 2px; }
+  .v2-task .time-est { font-family: var(--font-hand); font-weight: 500; font-size: 18px;
+                       color: var(--ink-faint); white-space: nowrap; flex-shrink: 0; }
+  .v2-task .timer-readout { font-family: var(--font-mono); font-size: 12px; color: var(--terra-deep); font-weight: 500; }
+
+  /* habits container (ruled bg) */
+  .v2-habits { border: 1.5px solid var(--ink-soft); border-radius: 6px; filter: url(#wobble);
+               background: var(--paper); padding: 18px 22px;
+               background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
+
+  /* sunflower card */
+  .v2-flower-card {
+    border: 1.5px solid var(--ink-soft); border-radius: 6px; filter: url(#wobble);
+    background: var(--paper);
+    background-image: radial-gradient(circle, rgba(28,24,20,0.13) 0.7px, transparent 1px);
+    background-size: 18px 18px;
+    padding: 18px 20px; height: 420px; display: flex; flex-direction: column; box-sizing: border-box;
+  }
+  .v2-flower-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .v2-flower-head .title { font-family: var(--font-ui); font-weight: 600; font-size: 14px;
+                           letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); }
+  .v2-flower-head .meta { font-family: var(--font-ui); font-weight: 500; font-size: 11px;
+                          letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+  .v2-flower-stage { flex: 1; display: flex; align-items: flex-end; justify-content: center;
+                     overflow: hidden; padding: 4px 0; }
+  .v2-flower-foot { font-family: var(--font-hand); font-weight: 500; font-size: 17px;
+                    color: var(--ink-soft); text-align: center; padding-top: 4px; }
+  .v2-flower-foot .state { color: var(--terra-deep); font-weight: 600; }
+
+  /* stats card */
+  .v2-stats { border: 1.5px solid var(--ink-soft); border-radius: 6px; filter: url(#wobble);
+              background: var(--paper); padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .v2-stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+  .v2-stat .label { font-family: var(--font-ui); font-weight: 500; font-size: 11px;
+                    letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); }
+  .v2-stat .value { font-family: var(--font-ui); font-weight: 700; font-size: 28px; line-height: 1;
+                    font-variant-numeric: tabular-nums; margin-top: 6px; white-space: nowrap;
+                    letter-spacing: -0.01em; }
+  .v2-stat .value.sage  { color: var(--sage-deep); }
+  .v2-stat .value.terra { color: var(--terra-deep); }
+  .v2-streak { display: flex; align-items: center; gap: 12px; padding-top: 8px;
+               border-top: 1px solid var(--rule); }
+  .v2-streak .label { font-family: var(--font-ui); font-weight: 500; font-size: 11px;
+                      letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); width: 56px; flex-shrink: 0; }
+  .v2-streak .squares { display: flex; gap: 4px; flex: 1; }
+  .v2-streak .sq { width: 16px; height: 16px; border-radius: 2px;
+                   border: 1px solid var(--ochre-deep); filter: url(#wobble); }
+  .v2-streak .count { font-family: var(--font-ui); font-weight: 600; font-size: 14px; color: var(--ochre-deep); }
+
+  /* notepad */
+  .v2-notepad {
+    border: 1.5px solid var(--ink-soft); border-radius: 6px; filter: url(#wobble);
+    background: var(--paper); padding: 16px 18px 16px 70px; position: relative;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px);
+    min-height: 280px; flex: 1;
+  }
+  .v2-notepad::before { content: ''; position: absolute; top: 12px; bottom: 12px; left: 56px;
+                        width: 1px; background: rgba(184,92,62,0.45); }
+  .v2-notepad .nphead { font-family: var(--font-ui); font-weight: 600; font-size: 12px;
+                        letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint);
+                        margin-bottom: 12px; }
+  .v2-notepad .nptxt { font-family: var(--font-hand); font-weight: 500; font-size: 22px;
+                       line-height: 32px; color: var(--ink-soft); }
+
+  /* buttons row */
+  .v2-buttons { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 12px; }
+  .v2-btn { font-family: var(--font-ui); font-weight: 500; font-size: 13px;
+            border: 1.5px solid var(--ink-soft); border-radius: 5px;
+            padding: 8px 14px; background: var(--paper); filter: url(#wobble);
+            cursor: pointer; color: var(--ink); }
+  .v2-btn.k { font-family: var(--font-mono); padding: 8px 10px; }
+  .v2-foot-meta { margin-left: auto; font-family: var(--font-ui); font-size: 11px;
+                  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+
+  /* annotations / callouts */
+  .v2-callout { background: rgba(28,24,20,0.92); color: #f5e9d4;
+                font-family: var(--font-ui); font-weight: 500; font-size: 12px;
+                padding: 6px 10px; border-radius: 4px; position: absolute;
+                line-height: 1.3; max-width: 180px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.18); z-index: 10; }
+  .v2-callout::before { content: ''; position: absolute;
+                        border: 6px solid transparent; }
+  .v2-callout.left::before { left: -12px; top: 12px; border-right-color: rgba(28,24,20,0.92); }
+  .v2-callout.right::before { right: -12px; top: 12px; border-left-color: rgba(28,24,20,0.92); }
+  .v2-callout.bottom::before { bottom: -12px; left: 16px; border-top-color: rgba(28,24,20,0.92); }
+
+  /* =====================================================
+     VARIATION B — "Sunflower forward" — ochre takes over
+     ===================================================== */
+  .var-b .v2-bar > span {
+    background: repeating-linear-gradient(45deg, var(--ochre) 0 6px, var(--ochre-deep) 6px 7px);
+  }
+  .var-b .v2-progress-head .pct { color: var(--ochre-deep); }
+  .var-b .v2-date-display::after { background: var(--ochre); }
+  .var-b .v2-section-head.sage { color: var(--sage-deep); }
+  .var-b .v2-streak .sq { border-color: var(--ochre-deep); }
+
+  /* =====================================================
+     VARIATION C — "Restrained ink-wash" — sage only
+     ===================================================== */
+  .var-c .v2-r3 { background: var(--sage-tint); }
+  .var-c .v2-strip .pill.today {
+    background: transparent; color: var(--ink); border-color: var(--ink);
+    border-width: 2.5px;
+  }
+  .var-c .v2-strip .pill.today .tiny { color: var(--ink-faint); opacity: 1; }
+  .var-c .v2-strip .pill.today .num-d { color: var(--ink); }
+  .var-c .v2-section-head.sage,
+  .var-c .v2-section-head.terra,
+  .var-c .v2-section-head.ochre { color: var(--ink); }
+  .var-c .v2-stat .value.terra { color: var(--ink); }
+  .var-c .v2-streak .sq { border-color: var(--ink-soft); }
+  .var-c .v2-streak .count { color: var(--ink); }
+  .var-c .v2-date-display::after { background: var(--terra); opacity: 0.55; }
+
+  /* artboard label affordance */
+  .var-tag {
+    position: absolute; top: 14px; left: 16px;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--ink-faint); z-index: 5;
+    background: var(--paper-warm); padding: 4px 8px; border-radius: 3px;
+    border: 1px solid var(--rule);
+  }
+</style>
+
+<!-- React + Babel for design canvas -->
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+
+<body>
+
+<!-- Global SVG defs: wobble + blob -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wobble">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="3"/>
+      <feDisplacementMap in="SourceGraphic" scale="1.6"/>
+    </filter>
+    <filter id="wobble-strong">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="2.6"/>
+    </filter>
+    <filter id="blob" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="root"></div>
+
+<!-- v2 mock builder: produces the desktop layout as an HTML string -->
+<script>
+window.V2 = (function () {
+
+  function desktopHTML(opts) {
+    const o = opts || {};
+    return `
+      <div class="v2-frame">
+
+        <!-- ============ LEFT COLUMN ============ -->
+        <div class="v2-col">
+
+          <!-- date header + range strip -->
+          <div class="v2-header">
+            <div>
+              <div class="tiny" style="margin-bottom:8px">Saturday</div>
+              <div class="v2-date-display">May 16</div>
+            </div>
+            <div class="v2-strip">
+              <span class="hand" style="font-size:18px; color:var(--ink-faint); margin-right:4px">today</span>
+              <div class="pill"><div class="tiny">Thu</div><div class="num-d">14</div></div>
+              <div class="pill"><div class="tiny">Fri</div><div class="num-d">15</div></div>
+              <div class="pill today"><div class="tiny">Sat</div><div class="num-d">16</div></div>
+              <div class="pill"><div class="tiny">Sun</div><div class="num-d">17</div></div>
+              <div class="pill"><div class="tiny">Mon</div><div class="num-d">18</div></div>
+            </div>
+          </div>
+
+          <!-- progress -->
+          <div class="v2-card v2-card-tight" style="position:relative">
+            <div class="v2-progress-head">
+              <span class="label">today's progress · 3 of 8 done</span>
+              <span class="pct">38%</span>
+            </div>
+            <div class="v2-bar"><span style="right:62%"></span></div>
+            <div class="v2-progress-sub">1h 40m of est. 2h 52m logged</div>
+          </div>
+
+          <!-- Rule of 3 -->
+          <div>
+            <div class="v2-section-head sage" style="margin-bottom:18px">
+              Rule of 3 <span class="sub">— three things that would make today a win</span>
+            </div>
+            <div class="v2-r3-row" style="position:relative">
+              <div class="v2-r3">
+                <div class="tape"></div>
+                <div class="r3-head">
+                  <span class="tiny">priority 1</span>
+                  <span class="r3-meta running">▸ 12:48 / 45m</span>
+                </div>
+                <div class="r3-label">Finish AAKRUTI concept doc</div>
+                <div class="r3-sub">running · 45min est.</div>
+              </div>
+              <div class="v2-r3">
+                <div class="r3-head">
+                  <span class="tiny">priority 2</span>
+                  <span class="r3-meta">30m</span>
+                </div>
+                <div class="r3-label">Workout — strength A</div>
+                <div class="r3-sub">open · 30min est.</div>
+              </div>
+              <div class="v2-r3">
+                <div class="r3-head">
+                  <span class="tiny">priority 3</span>
+                  <span class="r3-meta done">✓ done</span>
+                </div>
+                <div class="r3-label strike">Email Harvard SEAS admissions</div>
+                <div class="r3-sub">finished 14min · 1min under</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily habits -->
+          <div>
+            <div class="v2-section-head terra" style="margin-bottom:18px">
+              Daily habits <span class="sub">— quiet, repeating</span>
+            </div>
+            <div class="v2-habits">
+              <div class="v2-task">
+                <span class="v2-box checked"></span>
+                <span class="label strike">Morning pages</span>
+                <span class="time-est">— 10min</span>
+              </div>
+              <div class="v2-task">
+                <span class="v2-box checked"></span>
+                <span class="label strike">Meditate</span>
+                <span class="time-est">— 12min</span>
+              </div>
+              <div class="v2-task">
+                <span class="v2-box"></span>
+                <span class="label">Read — Bird by Bird</span>
+                <span class="time-est">— 20min</span>
+              </div>
+              <div class="v2-task">
+                <span class="v2-box"></span>
+                <span class="label">Stretch + mobility</span>
+                <span class="time-est">— 8min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Other open tasks -->
+          <div>
+            <div class="v2-section-head muted" style="margin-bottom:10px">Other tasks</div>
+            <div class="v2-tasks">
+              <div class="v2-task">
+                <span class="num-prefix">1.</span>
+                <span class="v2-box"></span>
+                <span class="label">Call dentist re: cleaning</span>
+                <span class="time-est">— 5min</span>
+              </div>
+              <div class="v2-task">
+                <span class="num-prefix">2.</span>
+                <span class="v2-box"></span>
+                <span class="label">Refactor billing query</span>
+                <span class="time-est">— 25min</span>
+              </div>
+              <div class="v2-task">
+                <span class="num-prefix">3.</span>
+                <span class="v2-box"></span>
+                <span class="label">Reply to Anika — Saturday plans</span>
+                <span class="time-est">— 10min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Done -->
+          <div>
+            <div class="v2-section-head sage" style="margin-bottom:10px">Done</div>
+            <div class="v2-tasks">
+              <div class="v2-task">
+                <span class="v2-box checked"></span>
+                <span class="label strike">Inbox zero</span>
+                <span class="time-est">— 20min</span>
+              </div>
+              <div class="v2-task">
+                <span class="v2-box checked"></span>
+                <span class="label strike">Stand-up + notes</span>
+                <span class="time-est">— 15min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- footer buttons -->
+          <div class="v2-buttons">
+            <button class="v2-btn">+ add task</button>
+            <button class="v2-btn">habits</button>
+            <button class="v2-btn">range view</button>
+            <button class="v2-btn">archive</button>
+            <button class="v2-btn k">⌘K</button>
+            <span class="v2-foot-meta">last synced · 2m ago</span>
+          </div>
+
+        </div>
+
+        <!-- ============ RIGHT COLUMN ============ -->
+        <div class="v2-col" style="position:relative">
+
+          <!-- sunflower (taller, no caption below) -->
+          <div class="v2-flower-card">
+            <div class="v2-flower-head">
+              <div class="title">Your sunflower</div>
+              <div class="meta">Day 23</div>
+            </div>
+            <div class="v2-flower-stage" data-sunflower="drooping"></div>
+            <div class="v2-flower-foot"><span class="state">Drooping</span> — finish 1 more priority and it perks back up</div>
+          </div>
+
+          <!-- stats -->
+          <div class="v2-stats">
+            <div class="v2-stats-row">
+              <div class="v2-stat">
+                <div class="label">Today</div>
+                <div class="value">38%</div>
+              </div>
+              <div class="v2-stat">
+                <div class="label">Week avg</div>
+                <div class="value sage">73%</div>
+              </div>
+              <div class="v2-stat">
+                <div class="label">Time deficit</div>
+                <div class="value terra">−1h 12m</div>
+              </div>
+            </div>
+            <div class="v2-streak">
+              <span class="label">Streak</span>
+              <div class="squares">
+                ${streakSquares()}
+              </div>
+              <span class="count">9 days</span>
+            </div>
+          </div>
+
+          <!-- notepad -->
+          <div class="v2-notepad">
+            <div class="nphead">Scratch notes</div>
+            <div class="nptxt">
+              shipping AAKRUTI v0.3 today — focus on<br>
+              the empty-state copy + dark mode pass.<br>
+              <br>
+              Anika: brunch sat, send a place.<br>
+              <br>
+              idea — what if the flower had a name?
+            </div>
+          </div>
+
+        </div>
+      </div>
+    `;
+  }
+
+  function streakSquares() {
+    // 14 squares, with ochre fill intensity simulating completion
+    const fills = [0.95, 0.85, 0.30, 0.95, 0.70, 0.55, 0.95, 0.95, 0.40, 0.85, 0.95, 0.65, 0.95, 0.50];
+    return fills.map(f => {
+      const ochreWash = `rgba(201,138,46, ${(0.2 + f * 0.8).toFixed(2)})`;
+      return `<div class="sq" style="background:${ochreWash}"></div>`;
+    }).join('');
+  }
+
+  return { desktopHTML };
+})();
+</script>
+
+<script src="sunflower.js"></script>
+<script type="text/babel" src="design-canvas.jsx"></script>
+
+<script type="text/babel" data-presets="env,react">
+  const { useEffect } = React;
+
+  function App() {
+    const DesignCanvas = window.DesignCanvas;
+    const DCSection    = window.DCSection;
+    const DCArtboard   = window.DCArtboard;
+
+    useEffect(() => {
+      const hydrate = () => {
+        if (!window.renderSunflower) return;
+        document.querySelectorAll('[data-sunflower]').forEach(el => {
+          // skip if already hydrated
+          if (el.dataset.sunflowerHydrated === '1') return;
+          window.renderSunflower(el, el.getAttribute('data-sunflower'));
+          el.dataset.sunflowerHydrated = '1';
+        });
+      };
+      hydrate();
+      const t1 = setTimeout(hydrate, 60);
+      const t2 = setTimeout(hydrate, 250);
+      return () => { clearTimeout(t1); clearTimeout(t2); };
+    }, []);
+
+    const board = (id, label, variant, withCallouts) => (
+      <DCArtboard id={id} label={label} width={1500} height={1050}>
+        <div className={`var-${variant} paper`}
+             style={{ width:'100%', height:'100%', position:'relative', overflow:'hidden' }}
+             dangerouslySetInnerHTML={{ __html: window.V2.desktopHTML({ callouts: withCallouts }) }} />
+      </DCArtboard>
+    );
+
+    return (
+      <DesignCanvas
+        title="Sunflower · personal dashboard — v2"
+        subtitle="botanical accents · darker ink · DM Sans for body · Caveat for voice · 3 directions to pick from">
+
+        <DCSection
+          id="v2-desktops"
+          title="Three botanical directions — desktop"
+          subtitle="A is the safe pick · B leans sunflower-yellow · C is calm-monastic">
+          {board('v2-a', 'A · Balanced botanical (recommended default)', 'a', true)}
+          {board('v2-b', 'B · Sunflower forward (ochre as co-primary)', 'b', false)}
+          {board('v2-c', 'C · Restrained ink-wash (sage only; terra reserved for live)', 'c', false)}
+        </DCSection>
+
+      </DesignCanvas>
+    );
+  }
+
+  function mount() {
+    if (!window.DesignCanvas) { setTimeout(mount, 30); return; }
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  }
+  mount();
+</script>
+
+</body>
+</html>
